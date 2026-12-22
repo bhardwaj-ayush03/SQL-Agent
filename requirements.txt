@@ -5,8 +5,7 @@ langchain-groq
 duckdb
 langgraph
 fastapi
-uvicorn
-streamlit
+uvicorn[standard]
 plotly
 sqlparse
 faiss-cpu

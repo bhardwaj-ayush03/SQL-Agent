@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL Agent · Ask your data</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f5f6f2;color:#192c28;font:16px/1.5 system-ui,sans-serif}
+main{max-width:780px;margin:5vh auto;padding:24px} h1{font:normal clamp(38px,7vw,64px)/1.1 Georgia,serif;margin:0 0 28px}
+form,article{background:white;border:1px solid #d4dcd4;border-radius:12px;padding:24px;margin:16px 0}
+label{display:block;font-weight:600;margin-bottom:6px} input{width:100%;font:inherit;margin-bottom:18px;padding:10px;border:1px solid #abbcb4;border-radius:6px}
+button{background:#225848;color:white;border:0;border-radius:6px;font:inherit;padding:10px 22px;cursor:pointer} button:disabled{opacity:.6}
+p,pre{white-space:pre-wrap;overflow-wrap:anywhere} article{overflow:auto} table{border-collapse:collapse;margin:16px 0} td,th{text-align:left;border-bottom:1px solid #ddd;padding:6px 12px} small{display:block;margin-bottom:8px}
+</style><script defer src="/plotly.js"></script><script defer src="/assets/ui.js"></script></head>
+<body><main><h1>Ask your data</h1><form><label for="files">CSV files</label><small>Up to 10 files, 10 MiB total</small><input id="files" type="file" accept=".csv" multiple required>
+<label id="prompt" for="question">Question</label><input id="question" placeholder="Which state has the highest GDP?" required>
+<button>Ask question</button><p id="status" role="status"></p></form><section id="history" aria-label="Answers"></section></main></body></html>

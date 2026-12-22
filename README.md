@@ -2,8 +2,6 @@
 
 An agentic system that lets you upload any CSV and ask questions about it in plain English. It writes and runs real SQL against your data, explains the answer, shows the result as a table, and charts it when a chart actually helps — all through a LangGraph pipeline built specifically around the real failure modes of text-to-SQL, not just a wrapper around an LLM.
 
-**Live demo:** [[Link](https://sql-multi-agent.streamlit.app/)]
-
 ## The problem this actually solves
 
 Plain LLM text-to-SQL fails in three specific, well-understood ways. This project exists to catch each one before it reaches the user, not to avoid them by luck.
@@ -74,11 +72,11 @@ Dotted lines are conditional edges — the graph's actual runtime decisions (ret
 ## Tech stack
 
 - **Orchestration:** LangGraph (including `interrupt()` + `MemorySaver` checkpointer for real human-in-the-loop)
-- **LLM:** Groq (`ChatGroq` via LangChain) as primary, OpenRouter (OpenAI-compatible SDK) as automatic fallback
+- **LLM:** Groq (`ChatGroq` via LangChain) as primary, NVIDIA (OpenAI-compatible SDK) as automatic fallback
 - **Data engine:** DuckDB — chosen over Postgres specifically for this use case: automatic CSV schema inference, zero server setup, fits a small, session-scoped, ephemeral dataset
 - **Retrieval:** FAISS + `sentence-transformers` — in-process, no server, appropriate for a per-session corpus this small
 - **Validation:** `sqlparse`
-- **Frontend:** Streamlit, deployed on Streamlit Community Cloud
+- **Frontend:** HTML and JavaScript served by FastAPI
 - **Charting:** Plotly
 - **Observability:** LangSmith — traces every node execution in the graph, including retry loops and the interrupt/resume cycle, with per-step latency and token usage
 
@@ -90,14 +88,15 @@ Every node execution is traced through LangSmith — you can see exactly which n
 
 ```bash
 git clone https://github.com/bhardwaj-ayush03/SQL-Agent
-cd sql-agent
+cd SQL-Agent
 pip install -r requirements.txt
 ```
 
 Create a `.env` file in the project root:
 ```
 GROQ_API_KEY=your_groq_key_here
-OPENROUTER_API_KEY=your_openrouter_key_here
+NVIDIA_API_KEY=your_nvidia_key_here
+NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 LANGCHAIN_TRACING_V2=true
 LANGCHAIN_API_KEY=your_langsmith_key_here
 LANGCHAIN_PROJECT=sql-agent
@@ -107,10 +106,14 @@ The LangSmith variables are optional — the app runs fine without them. When se
 
 Run it:
 ```bash
-streamlit run frontend/streamlit_app.py
+uvicorn app.web:app --reload
 ```
 
-Upload a CSV and start asking questions.
+Open http://localhost:8000 and upload your CSV files. The browser keeps the selected files for follow-up questions. Each question uses a temporary database, including during clarification.
+
+## Deploy on Render
+
+Create a Blueprint from this repository. Render reads `render.yaml`. Supply `GROQ_API_KEY` and `NVIDIA_API_KEY` when prompted. Verify the deployment by uploading a CSV and asking a question. The first question loads the embedding model.
 
 ## Example questions to try
 
@@ -157,7 +160,7 @@ sql-agent/
 │   ├── llm/client.py
 │   ├── db/duckdb_manager.py
 │   └── embeddings/column_store.py
-├── frontend/streamlit_app.py
+├── frontend/index.html
 ├── data/sample_csvs/
 ├── requirements.txt
 └── .env.example

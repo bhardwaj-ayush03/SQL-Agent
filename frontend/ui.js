@@ -1,0 +1,91 @@
+const form = document.querySelector("form");
+const files = document.querySelector("#files");
+const question = document.querySelector("#question");
+const button = form.querySelector("button");
+const statusLine = document.querySelector("#status");
+const promptLabel = document.querySelector("#prompt");
+let socket;
+let article;
+
+function append(parent, tag, value) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  parent.append(node);
+  return node;
+}
+
+function showResult(result) {
+  append(article, "p", result.final_answer);
+  if (result.generated_sql) {
+    const details = append(article, "details", "");
+    append(details, "summary", "SQL used");
+    append(details, "pre", result.generated_sql);
+  }
+  if (result.result_columns?.length) {
+    const table = append(article, "table", "");
+    const header = table.insertRow();
+    result.result_columns.forEach(col => append(header, "th", col));
+    for (const values of result.result_rows || []) {
+      const row = table.insertRow();
+      values.forEach(value => append(row, "td", value ?? "NULL"));
+    }
+  }
+  const chart = result.chart_spec;
+  if (chart) {
+    const type = chart.type === "bar" ? "bar" : "scatter";
+    Plotly.newPlot(append(article, "div", ""), [{
+      type, mode: chart.type === "line" ? "lines+markers" : "markers", x: chart.x, y: chart.y
+    }], {xaxis: {title: {text: chart.x_label}}, yaxis: {title: {text: chart.y_label}}}, {responsive: true});
+  }
+}
+
+form.onsubmit = event => {
+  event.preventDefault();
+  const message = question.value.trim();
+  if (!message) return;
+  const selected = Array.from(files.files);
+  if (selected.length > 10 || selected.reduce((n, file) => n + file.size, 0) > 10 * 1024 ** 2) {
+    statusLine.textContent = "Choose up to 10 CSV files totaling 10 MiB or less.";
+    return;
+  }
+  button.disabled = true;
+  files.disabled = true;
+  question.value = "";
+  statusLine.textContent = "Working on your question…";
+  if (socket) {
+    append(article, "p", message);
+    socket.send(message);
+    return;
+  }
+  article = document.createElement("article");
+  document.querySelector("#history").prepend(article);
+  append(article, "h2", message);
+  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  socket = new WebSocket(protocol + "//" + location.host + "/ask");
+  socket.onopen = () => {
+    socket.send(JSON.stringify({question: message, files: selected.map(file => file.name)}));
+    selected.forEach(file => socket.send(file));
+  };
+  socket.onmessage = event => {
+    const result = JSON.parse(event.data);
+    if (result.clarification) {
+      append(article, "p", result.clarification);
+      promptLabel.textContent = "Clarification";
+      statusLine.textContent = result.clarification;
+      button.textContent = "Send reply";
+      button.disabled = false;
+      question.focus();
+    } else {
+      showResult(result);
+      statusLine.textContent = "Answer ready.";
+    }
+  };
+  socket.onclose = event => {
+    if (event.code !== 1000) statusLine.textContent = event.reason || "Connection lost. Please try again.";
+    socket = null;
+    files.disabled = false;
+    button.disabled = false;
+    promptLabel.textContent = "Question";
+    button.textContent = "Ask question";
+  };
+};

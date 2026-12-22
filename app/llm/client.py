@@ -13,9 +13,9 @@ groq_llm = ChatGroq(
     temperature=0.0,
 )
 
-openrouter_client = OpenAI(
-    api_key=settings.openrouter_api_key,
-    base_url="https://openrouter.ai/api/v1",
+nvidia_client = OpenAI(
+    api_key=settings.nvidia_api_key,
+    base_url="https://integrate.api.nvidia.com/v1",
 )
 
 role_to_lc_message = {
@@ -43,7 +43,7 @@ def get_llm_client():
         [{"role": "system", "content": "..."}, {"role": "user", "content": "..."}]
 
     Tries Groq (via LangChain) first; on any exception (rate limit,
-    timeout, provider outage) falls back to OpenRouter directly.
+    timeout, provider outage) falls back to NVIDIA directly.
     """
 
     def chat(messages: list[dict], temperature: float = 0.0, **kwargs) -> str:
@@ -52,9 +52,9 @@ def get_llm_client():
             response = groq_llm.invoke(lc_messages, temperature=temperature, **kwargs)
             return response.content
         except Exception as e:
-            logger.warning(f"Groq (LangChain) call failed ({e}); falling back to OpenRouter")
-            resp = openrouter_client.chat.completions.create(
-                model=settings.openrouter_model,
+            logger.warning(f"Groq (LangChain) call failed ({e}); falling back to NVIDIA")
+            resp = nvidia_client.chat.completions.create(
+                model=settings.nvidia_model,
                 messages=messages,
                 temperature=temperature,
                 **kwargs,
