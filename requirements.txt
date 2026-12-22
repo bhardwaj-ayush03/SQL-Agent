@@ -8,5 +8,3 @@ fastapi
 uvicorn[standard]
 plotly
 sqlparse
-faiss-cpu
-sentence-transformers

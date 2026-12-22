@@ -94,8 +94,13 @@ form.onsubmit = event => {
     }
   };
   socket.onclose = event => {
+    const lastStage = statusLine.textContent.replace(/…$/, "");
     statusLine.classList.remove("busy");
-    if (event.code !== 1000) statusLine.textContent = event.reason || "Connection lost. Please try again.";
+    if (event.code !== 1000) {
+      statusLine.textContent = event.reason || `Connection closed during “${lastStage}”. You can retry this question.`;
+      append(article, "p", statusLine.textContent);
+      if (!question.value) question.value = message;
+    }
     socket = null;
     files.disabled = false;
     button.disabled = false;

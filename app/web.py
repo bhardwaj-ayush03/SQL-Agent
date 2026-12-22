@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from pathlib import Path
+from uuid import uuid4
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
@@ -10,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from plotly.offline import get_plotlyjs
 from starlette.concurrency import run_in_threadpool
 
+logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 frontend = Path(__file__).resolve().parents[1] / "frontend"
 app.mount("/assets", StaticFiles(directory=frontend), name="assets")
@@ -32,7 +34,11 @@ def health():
 
 def create_agent():
     from app.db.duckdb_manager import DuckDBManager
-    from app.embeddings.column_store import ColumnStore
+    from app.config import settings
+    if settings.semantic_retrieval:
+        from app.embeddings.semantic_store import ColumnStore
+    else:
+        from app.embeddings.column_store import ColumnStore
     from app.graph.build_graph import build_graph
     from app.llm.client import get_llm_client
 
@@ -64,6 +70,9 @@ async def ask(socket: WebSocket):
         await socket.close(code=1008)
         return
     await socket.accept()
+    query_id = uuid4().hex[:10]
+    stage = "upload"
+    logger.info("Query %s accepted", query_id)
     db = None
     try:
         with TemporaryDirectory() as folder:
@@ -86,6 +95,8 @@ async def ask(socket: WebSocket):
                 path.write_bytes(data)
                 paths.append(str(path))
 
+            stage = "engine initialization"
+            logger.info("Query %s: %s", query_id, stage)
             await socket.send_json({"progress": "Preparing the analysis engine"})
             db, graph = await run_in_threadpool(create_agent)
             config = {"configurable": {"thread_id": "question"}}
@@ -93,6 +104,8 @@ async def ask(socket: WebSocket):
             while True:
                 async for event in graph.astream(state, config, stream_mode="tasks"):
                     if "input" in event and event["name"] in STAGES:
+                        stage = event["name"]
+                        logger.info("Query %s: %s", query_id, stage)
                         await socket.send_json({"progress": STAGES[event["name"]]})
                 snapshot = await graph.aget_state(config)
                 result = snapshot.values
@@ -103,14 +116,16 @@ async def ask(socket: WebSocket):
                 await socket.send_json({"clarification": snapshot.interrupts[0].value})
                 reply = await asyncio.wait_for(socket.receive_text(), 600)
                 state = Command(resume=reply)
+        logger.info("Query %s complete", query_id)
         await socket.close()
     except WebSocketDisconnect:
-        pass
+        logger.info("Query %s disconnected during %s", query_id, stage)
     except (ValueError, KeyError, TypeError, AttributeError, asyncio.TimeoutError):
-        await socket.close(code=1008, reason="Invalid upload or session timed out.")
+        logger.exception("Query %s failed during %s", query_id, stage)
+        await socket.close(code=1008, reason=f"Request failed during {stage} (query {query_id}).")
     except Exception:
-        logging.exception("Question failed")
-        await socket.close(code=1011, reason="Could not process this question.")
+        logger.exception("Query %s failed during %s", query_id, stage)
+        await socket.close(code=1011, reason=f"Failed during {stage} (query {query_id}).")
     finally:
         if db is not None:
             db.conn.close()

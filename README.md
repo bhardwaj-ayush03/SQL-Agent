@@ -60,7 +60,7 @@ Dotted lines are conditional edges — the graph's actual runtime decisions (ret
 |---|---|
 | `ingestion` | Loads uploaded CSV(s) into DuckDB with automatic schema inference. Reuses an already-loaded table if the same file is queried again, instead of re-ingesting. |
 | `profiling` | Builds a "column card" per column — dtype, sample values, null %, cardinality — so the model has enough context to interpret poorly-named columns. |
-| `retrieval` | Embeds column cards and the question with FAISS, retrieves only the relevant columns instead of dumping the full schema into every prompt. |
+| `retrieval` | Ranks column names and sample values against the question and passes the five highest-ranked columns to the model. |
 | `intent_guard` | Deterministic keyword check for write-intent language (delete/update/insert/etc). Refuses immediately — no LLM call at all — if triggered. |
 | `ambiguity_check` | Asks the LLM whether the question is answerable unambiguously given the retrieved columns. If not, pauses the graph (`interrupt()`) and asks the user to clarify. |
 | `sql_generator` | Writes DuckDB SQL constrained to the retrieved schema. On retry, includes the previous error so it can self-correct. |
@@ -74,7 +74,7 @@ Dotted lines are conditional edges — the graph's actual runtime decisions (ret
 - **Orchestration:** LangGraph (including `interrupt()` + `MemorySaver` checkpointer for real human-in-the-loop)
 - **LLM:** Groq (`ChatGroq` via LangChain) as primary, NVIDIA (OpenAI-compatible SDK) as automatic fallback
 - **Data engine:** DuckDB — chosen over Postgres specifically for this use case: automatic CSV schema inference, zero server setup, fits a small, session-scoped, ephemeral dataset
-- **Retrieval:** FAISS + `sentence-transformers` — in-process, no server, appropriate for a per-session corpus this small
+- **Retrieval:** Lightweight keyword ranking by default. For semantic retrieval, install `faiss-cpu` and `sentence-transformers` and set `SEMANTIC_RETRIEVAL=true`.
 - **Validation:** `sqlparse`
 - **Frontend:** HTML and JavaScript served by FastAPI
 - **Charting:** Plotly
@@ -113,7 +113,7 @@ Open http://localhost:8000 and upload your CSV files. The browser keeps the sele
 
 ## Deploy on Render
 
-Create a Blueprint from this repository. Render reads `render.yaml`. Supply `GROQ_API_KEY` and `NVIDIA_API_KEY` when prompted. Verify the deployment by uploading a CSV and asking a question. The first question loads the embedding model.
+Create a Blueprint from this repository. Render reads `render.yaml`. Supply `GROQ_API_KEY` and `NVIDIA_API_KEY` when prompted. Verify the deployment by uploading a CSV and asking a question. Query stages appear in the service runtime logs.
 
 ## Example questions to try
 

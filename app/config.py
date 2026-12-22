@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     # --- LLM providers ---
     groq_api_key: str = os.getenv('GROQ_API_KEY')
@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     duckdb_path: str = ":memory:"  
 
     # --- Embeddings ---
+    semantic_retrieval: bool = False
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
     # --- App ---

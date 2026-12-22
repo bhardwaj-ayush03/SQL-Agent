@@ -1,39 +1,25 @@
-import faiss
-import numpy as np
-from sentence_transformers import SentenceTransformer
-
-from app.config import settings
-
-model = SentenceTransformer(settings.embedding_model)
+import re
 
 
-def card_to_text(card):
-    values = ", ".join(str(v) for v in card["sample_values"])
-    return f"table {card['table']}, column {card['column']}, type {card['dtype']}, sample values {values}"
+def tokens(value):
+    return set(re.findall(r"[^\W_]+", str(value).casefold()))
 
 
 class ColumnStore:
-    def __init__(self):
-        self.cards = []
-        self.index = None
+    """Rank column names and sample values without loading a local model."""
 
     def build(self, column_cards):
         self.cards = column_cards
-        texts = [card_to_text(c) for c in column_cards]
-        vectors = model.encode(texts)
-        vectors = np.array(vectors).astype("float32")
 
-        dim = vectors.shape[1]
-        self.index = faiss.IndexFlatL2(dim)
-        self.index.add(vectors)
+    def __init__(self):
+        self.cards = []
 
     def search(self, question, top_k=5):
-        if self.index is None:
-            return []
+        words = tokens(question)
 
-        query_vector = model.encode([question])
-        query_vector = np.array(query_vector).astype("float32")
+        def score(card):
+            names = tokens(card["column"])
+            samples = tokens(" ".join(map(str, card["sample_values"])))
+            return 3 * len(words & names) + len(words & samples)
 
-        distances, indices = self.index.search(query_vector, top_k)
-        results = [self.cards[i] for i in indices[0] if i != -1]
-        return results
+        return sorted(self.cards, key=score, reverse=True)[:top_k]
