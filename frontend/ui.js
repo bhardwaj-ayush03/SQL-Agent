@@ -14,6 +14,12 @@ function append(parent, tag, value) {
   return node;
 }
 
+files.onchange = () => {
+  const list = document.querySelector("#sources");
+  list.replaceChildren();
+  for (const file of files.files) append(list, "li", file.name);
+};
+
 function showResult(result) {
   append(article, "p", result.final_answer);
   if (result.generated_sql) {
@@ -51,7 +57,8 @@ form.onsubmit = event => {
   button.disabled = true;
   files.disabled = true;
   question.value = "";
-  statusLine.textContent = "Working on your question…";
+  statusLine.classList.add("busy");
+  statusLine.textContent = socket ? "Sending clarification…" : "Connecting…";
   if (socket) {
     append(article, "p", message);
     socket.send(message);
@@ -64,10 +71,16 @@ form.onsubmit = event => {
   socket = new WebSocket(protocol + "//" + location.host + "/ask");
   socket.onopen = () => {
     socket.send(JSON.stringify({question: message, files: selected.map(file => file.name)}));
+    statusLine.textContent = "Uploading CSV files…";
     selected.forEach(file => socket.send(file));
   };
   socket.onmessage = event => {
     const result = JSON.parse(event.data);
+    if (result.progress) {
+      statusLine.textContent = result.progress + "…";
+      return;
+    }
+    statusLine.classList.remove("busy");
     if (result.clarification) {
       append(article, "p", result.clarification);
       promptLabel.textContent = "Clarification";
@@ -81,11 +94,12 @@ form.onsubmit = event => {
     }
   };
   socket.onclose = event => {
+    statusLine.classList.remove("busy");
     if (event.code !== 1000) statusLine.textContent = event.reason || "Connection lost. Please try again.";
     socket = null;
     files.disabled = false;
     button.disabled = false;
     promptLabel.textContent = "Question";
-    button.textContent = "Ask question";
+    button.textContent = "Run query";
   };
 };

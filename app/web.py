@@ -40,6 +40,20 @@ def create_agent():
     return db, build_graph(db, get_llm_client(), ColumnStore())
 
 
+STAGES = {
+    "ingestion": "Loading CSV data",
+    "profiling": "Extracting column names and data types",
+    "retrieval": "Finding columns relevant to your question",
+    "intent_guard": "Checking the requested operation",
+    "ambiguity_check": "Checking whether clarification is needed",
+    "sql_generator": "Generating SQL",
+    "validator": "Validating SQL",
+    "executor": "Running the query",
+    "formatter": "Preparing the answer and chart",
+    "give_up": "Preparing a response",
+}
+
+
 @app.websocket("/ask")
 async def ask(socket: WebSocket):
     from json import dumps
@@ -72,16 +86,21 @@ async def ask(socket: WebSocket):
                 path.write_bytes(data)
                 paths.append(str(path))
 
+            await socket.send_json({"progress": "Preparing the analysis engine"})
             db, graph = await run_in_threadpool(create_agent)
             config = {"configurable": {"thread_id": "question"}}
             state = {"user_question": question, "csv_paths": paths, "sql_attempt_count": 0}
             while True:
-                result = await run_in_threadpool(graph.invoke, state, config)
-                if not result.get("__interrupt__"):
+                async for event in graph.astream(state, config, stream_mode="tasks"):
+                    if "input" in event and event["name"] in STAGES:
+                        await socket.send_json({"progress": STAGES[event["name"]]})
+                snapshot = await graph.aget_state(config)
+                result = snapshot.values
+                if not snapshot.interrupts:
                     keys = ("final_answer", "generated_sql", "result_columns", "result_rows", "chart_spec")
                     await socket.send_text(dumps({k: result.get(k) for k in keys}, default=str))
                     break
-                await socket.send_json({"clarification": result["__interrupt__"][0].value})
+                await socket.send_json({"clarification": snapshot.interrupts[0].value})
                 reply = await asyncio.wait_for(socket.receive_text(), 600)
                 state = Command(resume=reply)
         await socket.close()
