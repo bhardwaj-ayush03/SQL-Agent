@@ -60,7 +60,7 @@ Dotted lines are conditional edges — the graph's actual runtime decisions (ret
 |---|---|
 | `ingestion` | Loads uploaded CSV(s) into DuckDB with automatic schema inference. Reuses an already-loaded table if the same file is queried again, instead of re-ingesting. |
 | `profiling` | Builds a "column card" per column — dtype, sample values, null %, cardinality — so the model has enough context to interpret poorly-named columns. |
-| `retrieval` | Ranks column names and sample values against the question and passes the five highest-ranked columns to the model. |
+| `retrieval` | Ranks column descriptions against the question using NVIDIA embeddings and passes the five highest-ranked columns to the model. |
 | `intent_guard` | Deterministic keyword check for write-intent language (delete/update/insert/etc). Refuses immediately — no LLM call at all — if triggered. |
 | `ambiguity_check` | Asks the LLM whether the question is answerable unambiguously given the retrieved columns. If not, pauses the graph (`interrupt()`) and asks the user to clarify. |
 | `sql_generator` | Writes DuckDB SQL constrained to the retrieved schema. On retry, includes the previous error so it can self-correct. |
@@ -74,7 +74,7 @@ Dotted lines are conditional edges — the graph's actual runtime decisions (ret
 - **Orchestration:** LangGraph (including `interrupt()` + `MemorySaver` checkpointer for real human-in-the-loop)
 - **LLM:** Groq (`ChatGroq` via LangChain) as primary, NVIDIA (OpenAI-compatible SDK) as automatic fallback
 - **Data engine:** DuckDB — chosen over Postgres specifically for this use case: automatic CSV schema inference, zero server setup, fits a small, session-scoped, ephemeral dataset
-- **Retrieval:** Lightweight keyword ranking by default. For semantic retrieval, install `faiss-cpu` and `sentence-transformers` and set `SEMANTIC_RETRIEVAL=true`.
+- **Retrieval:** Hosted NVIDIA embeddings using the existing NVIDIA_API_KEY. NVIDIA_EMBEDDING_MODEL defaults to nvidia/nemotron-3.5-embed-1b. Set SEMANTIC_RETRIEVAL=false for keyword-only matching.
 - **Validation:** `sqlparse`
 - **Frontend:** HTML and JavaScript served by FastAPI
 - **Charting:** Plotly

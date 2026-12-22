@@ -20,8 +20,8 @@ class Settings(BaseSettings):
     duckdb_path: str = ":memory:"  
 
     # --- Embeddings ---
-    semantic_retrieval: bool = False
-    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    semantic_retrieval: bool = True
+    nvidia_embedding_model: str = "nvidia/nemotron-3.5-embed-1b"
 
     # --- App ---
     app_env: str = "dev"

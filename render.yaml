@@ -12,3 +12,5 @@ services:
         sync: false
       - key: NVIDIA_MODEL
         value: nvidia/nemotron-3.5-lightning-30b-a3b
+      - key: NVIDIA_EMBEDDING_MODEL
+        value: nvidia/nemotron-3.5-embed-1b

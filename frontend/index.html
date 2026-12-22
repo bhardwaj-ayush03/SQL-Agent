@@ -9,23 +9,24 @@
   <script defer src="/plotly.js"></script>
 </head>
 <body>
-  <header><strong><span class="mark" aria-hidden="true">▥</span> SQL Agent</strong><span class="divider">/</span> Workspace</header>
+  <header><strong><span class="mark" aria-hidden="true">▥</span> SQL Agent</strong><span class="divider">/</span> Analysis studio</header>
   <main>
     <aside>
       <h2>Data sources</h2>
-      <label class="upload"><span aria-hidden="true">＋</span> Choose CSV files
+      <label class="upload"><span aria-hidden="true">＋</span> Add CSV files
         <input id="files" form="composer" type="file" accept=".csv" multiple required aria-label="Choose CSV files">
       </label>
       <small>Up to 10 files · 10 MiB total</small>
       <ul id="sources" aria-label="Selected files"></ul>
     </aside>
     <section class="workspace">
-      <h1>Query workspace</h1>
+      <h1>Explore your data<span aria-hidden="true">.</span></h1>
       <form id="composer">
         <label id="prompt" for="question">Ask your data</label>
         <textarea id="question" rows="3" placeholder="What would you like to find in your CSV?" required></textarea>
-        <footer><button>Run query</button></footer>
+        <footer><small>Ctrl / ⌘ + Enter to run</small><button>Run query</button></footer>
       </form>
+      <details id="activity" hidden><summary>Query activity</summary><ol id="steps"></ol></details>
       <p id="status" role="status"></p>
       <section id="history" aria-label="Query results"></section>
     </section>

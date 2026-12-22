@@ -17,7 +17,18 @@ function append(parent, tag, value) {
 files.onchange = () => {
   const list = document.querySelector("#sources");
   list.replaceChildren();
-  for (const file of files.files) append(list, "li", file.name);
+  for (const file of files.files) {
+    const row = append(list, "li", "");
+    append(row, "strong", file.name);
+    append(row, "small", Math.max(1, Math.ceil(file.size / 1024)) + " KiB");
+  }
+};
+
+question.onkeydown = event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !button.disabled) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
 };
 
 function showResult(result) {
@@ -26,6 +37,15 @@ function showResult(result) {
     const details = append(article, "details", "");
     append(details, "summary", "SQL used");
     append(details, "pre", result.generated_sql);
+    const copy = append(details, "button", "Copy SQL");
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(result.generated_sql);
+        copy.textContent = "Copied";
+      } catch {
+        copy.textContent = "Select SQL above to copy";
+      }
+    };
   }
   if (result.result_columns?.length) {
     const table = append(article, "table", "");
@@ -64,6 +84,8 @@ form.onsubmit = event => {
     socket.send(message);
     return;
   }
+  document.querySelector("#activity").hidden = false;
+  document.querySelector("#steps").replaceChildren();
   article = document.createElement("article");
   document.querySelector("#history").prepend(article);
   append(article, "h2", message);
@@ -77,6 +99,7 @@ form.onsubmit = event => {
   socket.onmessage = event => {
     const result = JSON.parse(event.data);
     if (result.progress) {
+      append(document.querySelector("#steps"), "li", result.progress);
       statusLine.textContent = result.progress + "…";
       return;
     }

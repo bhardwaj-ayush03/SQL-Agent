@@ -1,39 +1,49 @@
-import faiss
-import numpy as np
-from sentence_transformers import SentenceTransformer
+import logging
+from math import hypot
+
+from openai import APIError
 
 from app.config import settings
+from app.embeddings.column_store import ColumnStore as KeywordStore
+from app.llm.client import nvidia_client
 
-model = SentenceTransformer(settings.embedding_model)
-
-
-def card_to_text(card):
-    values = ", ".join(str(v) for v in card["sample_values"])
-    return f"table {card['table']}, column {card['column']}, type {card['dtype']}, sample values {values}"
+logger = logging.getLogger("uvicorn.error")
 
 
-class ColumnStore:
-    def __init__(self):
-        self.cards = []
-        self.index = None
+def embed(texts, input_type):
+    response = nvidia_client.with_options(timeout=20, max_retries=0).embeddings.create(
+        model=settings.nvidia_embedding_model,
+        input=texts,
+        encoding_format="float",
+        extra_body={"input_type": input_type, "truncate": "END"},
+    )
+    entries = sorted(response.data, key=lambda entry: entry.index)
+    if [entry.index for entry in entries] != list(range(len(texts))):
+        raise ValueError("Incomplete embedding response")
+    vectors = []
+    for entry in entries:
+        norm = hypot(*entry.embedding)
+        if not norm:
+            raise ValueError("Empty embedding")
+        vectors.append([value / norm for value in entry.embedding])
+    return vectors
 
-    def build(self, column_cards):
-        self.cards = column_cards
-        texts = [card_to_text(c) for c in column_cards]
-        vectors = model.encode(texts)
-        vectors = np.array(vectors).astype("float32")
 
-        dim = vectors.shape[1]
-        self.index = faiss.IndexFlatL2(dim)
-        self.index.add(vectors)
-
+class ColumnStore(KeywordStore):
     def search(self, question, top_k=5):
-        if self.index is None:
+        if not self.cards:
             return []
-
-        query_vector = model.encode([question])
-        query_vector = np.array(query_vector).astype("float32")
-
-        distances, indices = self.index.search(query_vector, top_k)
-        results = [self.cards[i] for i in indices[0] if i != -1]
-        return results
+        try:
+            query, = embed([question], "query")
+            scored = []
+            for start in range(0, len(self.cards), 16):
+                batch = self.cards[start:start + 16]
+                texts = [f"{c['table']}: {c['column'].replace('_', ' ')} ({c['dtype']})" for c in batch]
+                for card, vector in zip(batch, embed(texts, "passage"), strict=True):
+                    score = sum(a * b for a, b in zip(query, vector, strict=True))
+                    scored.append((score, card))
+            scored.sort(key=lambda item: item[0], reverse=True)
+            return [card for _, card in scored[:top_k]]
+        except (APIError, ValueError) as exc:
+            logger.warning("NVIDIA embedding request failed (%s), using keyword matching", type(exc).__name__)
+            return super().search(question, top_k)
