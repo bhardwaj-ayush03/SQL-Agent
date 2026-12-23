@@ -21,7 +21,8 @@ class Settings(BaseSettings):
 
     # --- Embeddings ---
     semantic_retrieval: bool = True
-    nvidia_embedding_model: str = "nvidia/nemotron-3.5-embed-1b"
+    gemini_api_key: str = ""
+    gemini_embedding_model: str = "gemini-embedding-2"
 
     # --- App ---
     app_env: str = "dev"
