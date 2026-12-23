@@ -72,6 +72,7 @@ class DuckDBManager:
         Caller (validator node) is responsible for ensuring this is
         actually a read-only statement before it reaches here.
         """
+        self.conn.execute("SET enable_external_access=false")
         cursor = self.conn.execute(sql)
         columns = [desc[0] for desc in cursor.description]
         rows = cursor.fetchall()

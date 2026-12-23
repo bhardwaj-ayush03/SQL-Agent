@@ -3,6 +3,7 @@
 An agentic system that lets you upload any CSV and ask questions about it in plain English. It writes and runs real SQL against your data, explains the answer, shows the result as a table, and charts it when a chart actually helps — all through a LangGraph pipeline built specifically around the real failure modes of text-to-SQL, not just a wrapper around an LLM.
 
 **Live demo:** https://sql-agent-zcyk.onrender.com/
+> Hosted on Render's free tier, so the first visit after a period of inactivity can take about a minute. If you see an error, wait a moment and refresh.
 
 ## The problem this actually solves
 
